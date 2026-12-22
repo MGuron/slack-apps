@@ -27,15 +27,22 @@ wcp-0100,1
 3. Upload the CSV and select a needed by date. 
 4. Confirm that the app sent a message to the #purchasing channel and that the PO spreadsheet has been updated
 
-## Deploy to Vercel
+## Deploy to Cloudflare Workers
 
 1. Create or update the Slack app from `manifest.yaml` and install it in the target workspace.
 2. Confirm the `files:read`, `chat:write`, `channels:read`, `commands`, and `users:read` bot scopes.
-3. Install dependencies with `python -m pip install -r requirements.txt`.
-4. Deploy the repository with Vercel. Vercel automatically uses [api/index.py](api/index.py) as the Python function entrypoint.
-5. In Slack, set the Interactivity Request URL to `https://YOUR-VERCEL-DOMAIN/api/index`.
-6. Add `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEET_ID`, and `GOOGLE_WORKSHEET_NAME` as Vercel environment variables. The 
-7. Share the Google Sheet with the service account email from `GOOGLE_SERVICE_ACCOUNT_JSON` as an Editor.
+3. From the repository root, install dependencies with `npm install`.
+4. Run locally with `npm exec nx run po-csv-import:dev`.
+5. Deploy with `npm exec nx run po-csv-import:deploy`.
+6. In Slack, set the Interactivity Request URL to `https://po-csv-import.mnguron19.workers.dev/slack/events`.
+7. Configure these Worker secrets with `npx wrangler secret put <NAME>`:
+   - `SLACK_BOT_TOKEN`
+   - `SLACK_SIGNING_SECRET`
+   - `GOOGLE_SERVICE_ACCOUNT_JSON`
+   - `GOOGLE_SHEET_ID`
+   - `GOOGLE_WORKSHEET_NAME`
+   - `SLACK_IMPORT_MENTION` (optional)
+8. Share the Google Sheet with the service account email from `GOOGLE_SERVICE_ACCOUNT_JSON` as an Editor.
 
 Because the app creates a new context with file upload, you need to deploy the application for a persistent lifetime. Running the app locally in your python development environment will not work.
 

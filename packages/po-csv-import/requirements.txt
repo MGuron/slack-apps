@@ -1,4 +1,0 @@
-requests>=2.31,<3
-slack-bolt>=1.18,<2
-Flask>=3.0,<4
-gspread>=6.0,<7

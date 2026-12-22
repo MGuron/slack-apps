@@ -30,10 +30,10 @@ oauth_config:
 
 settings:
   event_subscriptions:
-    request_url: https://po-csv-import.vercel.app/api/index
+    request_url: https://po-csv-import.mnguron19.workers.dev/slack/events
   interactivity:
     is_enabled: true
-    request_url: https://po-csv-import.vercel.app/api/index
+    request_url: https://po-csv-import.mnguron19.workers.dev/slack/events
   org_deploy_enabled: false
   socket_mode_enabled: false
   token_rotation_enabled: false
