@@ -4,6 +4,7 @@
 dist
 tmp
 out-tsc
+__pycache__
 
 # dependencies
 node_modules
@@ -22,7 +23,6 @@ node_modules
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
-!.vscode/extensions.json
 
 # misc
 /.sass-cache

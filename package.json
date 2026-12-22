@@ -1,23 +1,21 @@
 {
-  "name": "@org/source",
-  "version": "0.0.0",
+  "name": "@frc4561/slack-apps",
+  "version": "1.0.0",
   "license": "MIT",
   "scripts": {},
   "private": true,
-  "dependencies": {},
   "devDependencies": {
-    "@nx/js": "24.1.0",
+    "@nx/js": "^24.0.6",
     "@swc-node/register": "1.11.1",
     "@swc/core": "1.15.8",
     "@swc/helpers": "0.5.18",
     "@types/node": "^24.0.0",
-    "nx": "24.1.0",
-    "prettier": "^3.8.1",
-    "tslib": "^2.3.0",
-    "typescript": "~6.0.3"
+    "nx": "^24.0.6"
   },
   "workspaces": [
-    "packages/*"
+    "packages/po-multi-import",
+    "packages/po-notifications",
+    "packages/po-csv-import"
   ],
   "packageManager": "npm@11.4.0"
 }
