@@ -2,6 +2,18 @@
 
 This NX & NPM Workspaces repo houses all of the custom Slack apps used in the Terrorbytes Slack workspace.
 
+## Apps
+
+### [PO-Notifications](packages/po-notifications/README.md)
+* Sends a message with a summary of all unordered, unnaproved, and uninventoried items from the PO sheet
+
+### [PO-Multi Import](packages/po-multi-import/README.md)
+* Allows for adding multiple items to the PO sheet. Call it in slack with `/po-multi-import`
+
+### [PO-CSV Import](packages/po-csv-import/README.md)
+* Import CSVs from FRCBom, matches SKUs to shopify links, adds items to the PO sheet
+
+
 ## Running Commands
 
 to run tests on all projects:
@@ -97,3 +109,15 @@ You can enforce that the TypeScript project references are always in the correct
 ```sh
 npx nx sync:check
 ```
+
+## Feature Roadmap
+* Create an app to produce quick order CSVs for digikey, mouser, WCP, Andymark, etc
+* Run the summary on a daily/weekly basis, send personalized notifs to certain categories of approvers?
+* Make a sheets plugin to make a custom Amazon link with all ASINs and quantities of approved but un-purchased items
+* Make a good amazon link cleaner
+* Convert the current PO addition workflow to only use the multi-upload
+* Create PO training
+* Migrate to Terrorbytes org
+* Move more code to the shared-cloudflare-config and other libraries
+
+Longer term

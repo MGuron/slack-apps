@@ -1,24 +1,8 @@
+import { GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, PO_SHEET_HEADERS } from "../../shared-cloudflare-config.js";
+
 const MAX_ITEMS = 99;
 const MAX_PAGE_ITEMS = 9;
-const SHEET_HEADERS = [
-  "Item",
-  "Num",
-  "Link",
-  "Needed By",
-  "Category",
-  "Status",
-  "Requested By",
-  "Approver",
-  "Order date",
-  "Arrive by",
-  "Location",
-  "Per",
-  "Shipping",
-  "Total",
-  "Point of contact",
-  "Notes",
-  "Requested On",
-];
+const SHEET_HEADERS = PO_SHEET_HEADERS;
 
 const WORKFLOW_FIELD_DEFINITIONS = [
   { key: "quality_confirmed", label: "Have you confirmed that the item is the best quality for the best price?", type: "radio", required: true },
@@ -119,12 +103,13 @@ async function createGoogleAccessToken(credentials) {
 }
 
 function sheetRange(env, suffix) {
-  const worksheet = env.GOOGLE_WORKSHEET_NAME || "Sheet1";
+  const worksheet = GOOGLE_WORKSHEET_NAME;
   return encodeURIComponent(`'${worksheet.replace(/'/g, "''")}'!${suffix}`);
 }
 
 async function googleValuesRequest(env, token, path, options = {}) {
-  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.GOOGLE_SHEET_ID)}/values/${path}`;
+  const sheetId = GOOGLE_SHEET_ID;
+  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${path}`;
   const response = await fetch(endpoint, {
     ...options,
     headers: {
@@ -141,7 +126,7 @@ async function googleValuesRequest(env, token, path, options = {}) {
 }
 
 export async function appendSheetRows(env, rows) {
-  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON || !env.GOOGLE_SHEET_ID) {
+  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) {
     throw new Error("Google Sheets credentials are not configured");
   }
   if (!Array.isArray(rows) || rows.length === 0) {
@@ -156,7 +141,7 @@ export async function appendSheetRows(env, rows) {
     await googleValuesRequest(env, token, sheetRange(env, "A1"), {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ range: `${env.GOOGLE_WORKSHEET_NAME || "Sheet1"}!A1`, values: [SHEET_HEADERS] }),
+      body: JSON.stringify({ range: `${GOOGLE_WORKSHEET_NAME}!A1`, values: [SHEET_HEADERS] }),
     });
   } else {
     const normalized = existingHeaders.map((header) => String(header).trim());

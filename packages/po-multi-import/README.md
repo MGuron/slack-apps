@@ -64,9 +64,10 @@ Set these Worker secrets:
 | `SLACK_NOTIFICATION_CHANNEL_ID` | Channel that receives purchase-request notifications. |
 | `SLACK_PURCHASER_ID` | Slack user ID that receives the detailed purchase-order DM. |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Service-account credentials as one JSON string. |
-| `GOOGLE_SHEET_ID` | Destination spreadsheet ID. |
-| `GOOGLE_WORKSHEET_NAME` | Worksheet tab name; defaults to `Sheet1`. |
 | `SUBTEAM_OPTIONS` | Optional JSON array or comma-separated subteam names. |
+
+The Google Sheet ID and worksheet name are defined once in
+`packages/shared-cloudflare-config.js` and are not secrets.
 
 The Worker also requires the `PO_STATE` KV namespace binding configured in
 `wrangler.toml`.
@@ -82,9 +83,6 @@ The Worker also requires the `PO_STATE` KV namespace binding configured in
    npx wrangler secret put SLACK_BOT_TOKEN
    npx wrangler secret put SLACK_SIGNING_SECRET
    npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON
-   npx wrangler secret put GOOGLE_SHEET_ID
-   npx wrangler secret put GOOGLE_WORKSHEET_NAME
-   npx wrangler secret put SUBTEAM_OPTIONS
    ```
 
 4. Deploy with `npm run deploy`.

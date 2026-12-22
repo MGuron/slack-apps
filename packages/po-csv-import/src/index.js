@@ -1,9 +1,10 @@
+import { GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, PO_SHEET_HEADERS } from "../../shared-cloudflare-config.js";
+
 const VENDORS = {
-  wcp: { url: "https://wcproducts.com", mode: "shopify-sku" },
-  am: { url: "https://andymark.com", mode: "catalog" },
-  ctre: { url: "https://store.ctr-electronics.com", mode: "catalog" },
-  ttb: { url: "https://www.thethriftybot.com", mode: "catalog" },
-  rev: { url: "https://www.revrobotics.com", mode: "rev" },
+  wcp: { url: "https://wcproducts.com" },
+  am: { url: "https://andymark.com" },
+  ctre: { url: "https://store.ctr-electronics.com" },
+  ttb: { url: "https://www.thethriftybot.com" },
 };
 
 function jsonResponse(data, status = 200) {
@@ -79,13 +80,26 @@ async function verifySlackRequest(request, rawBody, secret) {
 }
 
 async function slackApi(env, method, params = {}) {
+  if (!env.SLACK_BOT_TOKEN) throw new Error(`Slack ${method} failed: SLACK_BOT_TOKEN is not configured`);
+  const form = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null) continue;
+    form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
+  }
   const response = await fetch(`https://slack.com/api/${method}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${env.SLACK_BOT_TOKEN}`, "content-type": "application/json; charset=utf-8" },
-    body: JSON.stringify(params),
+    headers: { authorization: `Bearer ${env.SLACK_BOT_TOKEN}`, "content-type": "application/x-www-form-urlencoded; charset=utf-8" },
+    body: form,
   });
-  const result = await response.json();
-  if (!response.ok || !result.ok) throw new Error(`Slack ${method} failed: ${result.error || response.status}`);
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(`Slack ${method} failed: invalid JSON response (${response.status})`);
+  }
+  if (!response.ok || !result.ok) {
+    throw new Error(`Slack ${method} failed: ${result.error || `HTTP ${response.status}`}${result.response_metadata?.messages?.length ? ` — ${result.response_metadata.messages.join(", ")}` : ""}`);
+  }
   return result;
 }
 
@@ -127,7 +141,7 @@ async function getShopifyProduct(handle, storeUrl) {
   const payload = await getJson(`${storeUrl.replace(/\/$/, "")}/products/${encodeURIComponent(handle)}.js`);
   const variants = payload.variants || [];
   const variant = variants[0] || {};
-  return { title: payload.title || handle, handle, link: `${storeUrl}/products/${handle}`, price: variant.price ?? "0.00", num: 0 };
+  return { title: payload.title || handle, handle, link: `${storeUrl}/products/${handle}`, price: priceToDollars(variant.price), num: 0 };
 }
 
 async function getShopifyCatalog(storeUrl) {
@@ -148,9 +162,8 @@ function findCatalogSku(products, sku) {
 }
 
 async function getRevProduct(sku) {
-  const page = await getJson("https://www.revrobotics.com", { headers: { "user-agent": "Mozilla/5.0" } }).catch(() => null);
-  void page;
   const homepage = await fetch("https://www.revrobotics.com", { headers: { "user-agent": "Mozilla/5.0" } });
+  if (!homepage.ok) throw new Error(`REV Robotics lookup failed: ${homepage.status}`);
   const html = await homepage.text();
   const match = html.match(/graphQLToken\\?"?:\\?"([^"\\]+)/) || html.match(/graphQLToken[^a-zA-Z0-9]*([A-Za-z0-9_-]+)/);
   if (!match) throw new Error("Could not find the REV Robotics storefront token.");
@@ -166,11 +179,10 @@ async function getRevProduct(sku) {
   const product = payload?.data?.site?.product;
   if (!product) throw new Error(`SKU ${sku} is not a valid part for REV Robotics`);
   const variants = (product.variants?.edges || []).map((edge) => edge.node).filter(Boolean);
-  const selected = variants.find((variant) => (variant.sku || "").toUpperCase() === sku.toUpper()) || variants[0];
-  const price = selected?.prices?.price?.value;
-  const cents = normalizePrice(price);
+  const selected = variants.find((variant) => (variant.sku || "").toUpperCase() === sku.toUpperCase()) || variants[0];
+  const price = priceToDollars(selected?.prices?.price?.value);
   const path = (product.path || "").replace(/^\//, "");
-  return { title: product.name || sku, handle: path || sku.toLower(), link: `https://www.revrobotics.com/${path}`, price: centsToDollars(cents) };
+  return { title: product.name || sku, handle: path || sku.toLowerCase(), link: `https://www.revrobotics.com/${path}`, price };
 }
 
 function normalizePrice(value) {
@@ -180,8 +192,14 @@ function normalizePrice(value) {
   return Math.round(Number(text) * 100);
 }
 
-function centsToDollars(cents) {
-  return (Number(cents) / 100).toFixed(2);
+function priceToDollars(value) {
+  if (value == null) return "0.00";
+  const text = String(value).replace(/[$,]/g, "").trim();
+  if (!text || !/^[-]?\d+(\.\d+)?$/.test(text)) return "0.00";
+
+  const amount = Number(text);
+  const dollars = text.includes(".") ? amount : amount / 100;
+  return dollars.toFixed(2);
 }
 
 async function productsFromCsv(csvText) {
@@ -229,31 +247,61 @@ async function productsFromCsv(csvText) {
 }
 
 async function appendProductsToSheet(env, results) {
-  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON || !env.GOOGLE_SHEET_ID) throw new Error("Google Sheets credentials are not configured");
+  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) throw new Error("Google Sheets credentials are not configured");
+  const sheetId = GOOGLE_SHEET_ID;
   const credentials = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
   const token = await googleAccessToken(credentials);
-  const worksheet = env.GOOGLE_WORKSHEET_NAME || "Sheet1";
-  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.GOOGLE_SHEET_ID)}/values/${encodeURIComponent(`'${worksheet.replace(/'/g, "''")}'`)} `;
-  const headerResponse = await fetch(base.trim() + "!1:1", { headers: { authorization: `Bearer ${token}` } });
+  const worksheet = GOOGLE_WORKSHEET_NAME;
+  const worksheetRange = `'${worksheet.replace(/'/g, "''")}'`;
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(worksheetRange)}`;
+
+  const metadataResponse = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}?fields=properties.title,sheets.properties.title`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const metadataPayload = await metadataResponse.json();
+  if (!metadataResponse.ok) {
+    throw new Error(`Google Sheets could not access spreadsheet ID ${sheetId}: ${metadataPayload.error?.message || metadataResponse.status}. Verify the ID and share the spreadsheet with ${credentials.client_email}.`);
+  }
+  const availableSheets = (metadataPayload.sheets || []).map((sheet) => sheet.properties?.title).filter(Boolean);
+  if (!availableSheets.includes(worksheet)) {
+    throw new Error(`Google Sheet does not contain worksheet tab "${worksheet}". Available tabs: ${availableSheets.join(", ") || "none"}.`);
+  }
+
+  const headerResponse = await fetch(`${base}!1:1`, { headers: { authorization: `Bearer ${token}` } });
   const headerPayload = await headerResponse.json();
   if (!headerResponse.ok) throw new Error(`Google Sheets request failed: ${headerPayload.error?.message || headerResponse.status}`);
   let headers = headerPayload.values?.[0] || [];
   if (!headers.length) {
-    headers = ["Title", "Num", "Link", "Price", "Needed By", "Requested By"];
-    const appendHeader = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.GOOGLE_SHEET_ID)}/values/${encodeURIComponent(`'${worksheet.replace(/'/g, "''")}'`)}:append?valueInputOption=USER_ENTERED`, {
+    headers = PO_SHEET_HEADERS;
+    const appendHeader = await fetch(`${base}:append?valueInputOption=USER_ENTERED`, {
       method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify({ values: [headers] }),
     });
     if (!appendHeader.ok) throw new Error("Could not create Google Sheet headers");
   }
-  const aliases = { title: "Title", item: "Title", num: "Num", qty: "Num", quantity: "Num", link: "Link", url: "Link", price: "Price", "needed by": "Needed By", needed_by: "Needed By", "requested by": "Requested By", requested_by: "Requested By" };
+  const aliases = {
+    title: "Item", item: "Item", name: "Item", description: "Item",
+    num: "Num", qty: "Num", quantity: "Num",
+    link: "Link", url: "Link",
+    price: "Per", per: "Per", "cost per item": "Per",
+    "needed by": "Needed By", needed_by: "Needed By",
+    "requested by": "Requested By", requested_by: "Requested By",
+  };
   const fields = headers.map((header) => aliases[String(header).trim().toLowerCase()] || null);
-  const missing = ["Title", "Num", "Link", "Price", "Needed By", "Requested By"].filter((field) => !fields.includes(field));
+  const missing = ["Item", "Num", "Link", "Needed By", "Requested By", "Per"].filter((field) => !fields.includes(field));
   if (missing.length) throw new Error(`Google Sheet is missing columns: ${missing.join(", ")}`);
-  const rows = results.map((result) => fields.map((field) => field ? result[field] || "" : ""));
-  const append = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.GOOGLE_SHEET_ID)}/values/${encodeURIComponent(`'${worksheet.replace(/'/g, "''")}'`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
+  const rows = results.map((result) => fields.map((field) => {
+    if (field === "Item") return result.Title || "";
+    if (field === "Num") return result.Num || "";
+    if (field === "Link") return result.Link || "";
+    if (field === "Per") return result.Price || "";
+    if (field === "Needed By") return result["Needed By"] || "";
+    if (field === "Requested By") return result["Requested By"] || "";
+    return "";
+  }));
+  const append = await fetch(`${base}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
     method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ range: `'${worksheet}'`, majorDimension: "ROWS", values: rows }),
+    body: JSON.stringify({ range: worksheetRange, majorDimension: "ROWS", values: rows }),
   });
   const payload = await append.json();
   if (!append.ok) throw new Error(`Google Sheets append failed: ${payload.error?.message || append.status}`);
@@ -263,7 +311,7 @@ async function slackPost(env, channel, text) {
   await slackApi(env, "chat.postMessage", { channel, text, unfurl_links: false });
 }
 
-function openUploadModal(triggerId) {
+function openUploadModal() {
   return {
     type: "modal", callback_id: "shopify_csv_upload",
     title: { type: "plain_text", text: "Import Vendor CSV" }, submit: { type: "plain_text", text: "Import" }, close: { type: "plain_text", text: "Cancel" },
@@ -276,7 +324,7 @@ function openUploadModal(triggerId) {
 }
 
 async function handleShortcut(env, payload) {
-  await slackApi(env, "views.open", { trigger_id: payload.trigger_id, view: openUploadModal(payload.trigger_id) });
+  await slackApi(env, "views.open", { trigger_id: payload.trigger_id, view: openUploadModal() });
 }
 
 async function handleSubmission(env, payload) {
@@ -286,9 +334,13 @@ async function handleSubmission(env, payload) {
   const neededBy = state.needed_by.date.selected_date;
   const formattedDate = neededBy ? new Date(`${neededBy}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC" }) : "";
   const userId = payload.user.id;
-  const userInfo = await slackApi(env, "users.info", { user: userId });
-  const profile = userInfo.user.profile || {};
-  const requestedBy = profile.display_name || userInfo.user.real_name || userId;
+  let requestedBy = payload.user.name || payload.user.username || payload.user.real_name || userId;
+  try {
+    const userInfo = await slackApi(env, "users.info", { user: userId });
+    const profile = userInfo.user.profile || {};
+    requestedBy = profile.display_name || profile.real_name || userInfo.user.real_name || requestedBy;
+  } catch {
+  }
   const file = await downloadSlackFile(env, fileId);
   if (!file.name.toLowerCase().endsWith(".csv")) throw new Error("Please select a CSV file.");
   const results = await productsFromCsv(file.text);
@@ -313,12 +365,12 @@ async function handleSlackRequest(request, env, context) {
   if (!form.has("payload")) return textResponse("OK");
   const payload = JSON.parse(form.get("payload"));
   if (payload.type === "shortcut" && payload.callback_id === "upload_shopify_csv") {
-    context.waitUntil(handleShortcut(env, payload).catch((error) => console.error("Unable to open upload modal", error)));
+    context.waitUntil(handleShortcut(env, payload));
   } else if (payload.type === "view_submission" && payload.view.callback_id === "shopify_csv_upload") {
     context.waitUntil((async () => {
-      try { await handleSubmission(env, payload); }
-      catch (error) {
-        console.error("Unable to process CSV upload", error);
+      try {
+        await handleSubmission(env, payload);
+      } catch (error) {
         await slackPost(env, payload.user.id, `I couldn't process that CSV: ${error.message}`);
       }
     })());
@@ -326,7 +378,7 @@ async function handleSlackRequest(request, env, context) {
   return jsonResponse(payload.type === "view_submission" ? {} : { response_type: "ephemeral", text: "Opening upload form." });
 }
 
-export { parseCsv, normalizePrice, getShopifyProduct, getRevProduct };
+export { parseCsv, normalizePrice, priceToDollars, getShopifyProduct, getRevProduct };
 
 export default {
   async fetch(request, env, context) {
@@ -335,7 +387,7 @@ export default {
     if (request.method === "GET" && path === "/health") return jsonResponse({ status: "ok" });
     if (request.method === "POST" && ["/", "/slack/events", "/api/index"].includes(path)) {
       try { return await handleSlackRequest(request, env, context); }
-      catch (error) { console.error("CSV importer failed", error); return jsonResponse({ error: "Unable to process Slack request" }, 500); }
+      catch { return jsonResponse({ error: "Unable to process Slack request" }, 500); }
     }
     return textResponse("Not Found", 404);
   },

@@ -1,3 +1,5 @@
+import { GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME } from "../../shared-cloudflare-config.js";
+
 const PRODUCT_LINK_HEADERS = new Set(["link", "url", "product link", "product url"]);
 const WEBHOOK_STATUSES = new Set(["approved", "out of stock", "under review"]);
 const SUMMARY_STATUSES = ["Approved", "Ordered", "Out of Stock"];
@@ -84,14 +86,15 @@ async function createGoogleAccessToken(credentials) {
 }
 
 async function readSheet(env) {
-  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON || !env.GOOGLE_SHEET_ID) {
+  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) {
     throw new Error("Google Sheets credentials are not configured");
   }
   const credentials = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
   const token = await createGoogleAccessToken(credentials);
-  const worksheet = env.GOOGLE_WORKSHEET_NAME || "Sheet1";
+  const sheetId = GOOGLE_SHEET_ID;
+  const worksheet = GOOGLE_WORKSHEET_NAME;
   const range = encodeURIComponent(`'${worksheet.replace(/'/g, "''")}'`);
-  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.GOOGLE_SHEET_ID)}/values/${range}`;
+  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${range}`;
   const response = await fetch(endpoint, {
     headers: { authorization: `Bearer ${token}` },
   });

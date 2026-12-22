@@ -35,14 +35,13 @@ wcp-0100,1
 4. Run locally with `npm exec nx run po-csv-import:dev`.
 5. Deploy with `npm exec nx run po-csv-import:deploy`.
 6. In Slack, set the Interactivity Request URL to `https://po-csv-import.mnguron19.workers.dev/slack/events`.
-7. Configure these Worker secrets with `npx wrangler secret put <NAME>`:
+7. Configure this Worker secret with `npx wrangler secret put <NAME>`:
+   - `GOOGLE_SERVICE_ACCOUNT_JSON`
    - `SLACK_BOT_TOKEN`
    - `SLACK_SIGNING_SECRET`
-   - `GOOGLE_SERVICE_ACCOUNT_JSON`
-   - `GOOGLE_SHEET_ID`
-   - `GOOGLE_WORKSHEET_NAME`
    - `SLACK_IMPORT_MENTION` (optional)
-8. Share the Google Sheet with the service account email from `GOOGLE_SERVICE_ACCOUNT_JSON` as an Editor.
+
+Shared Google Sheet ID and worksheet name are defined once in `packages/shared-cloudflare-config.js`; they are not Worker secrets.
 
 Because the app creates a new context with file upload, you need to deploy the application for a persistent lifetime. Running the app locally in your python development environment will not work.
 

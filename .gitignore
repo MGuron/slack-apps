@@ -48,3 +48,8 @@ Thumbs.db
 .nx/polygraph
 .nx/self-healing
 .nx/migrate-runs
+
+# local Cloudflare secrets
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
