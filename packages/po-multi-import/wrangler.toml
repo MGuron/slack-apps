@@ -1,0 +1,10 @@
+name = "po-multi-import"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[observability]
+enabled = true
+
+[[kv_namespaces]]
+binding = "PO_STATE"
+id = "3f769cf8d1d14e9db7569f351df62e1a"

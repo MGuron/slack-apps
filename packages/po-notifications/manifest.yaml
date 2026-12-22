@@ -1,0 +1,42 @@
+_metadata:
+  major_version: 1
+  minor_version: 1
+
+display_information:
+  name: PO Notifications
+  description: Notify purchasers about product statuses
+  background_color: "#132be8"
+
+features:
+  bot_user:
+    display_name: PO Notifications
+    always_online: false
+  shortcuts:
+    - name: PO Summary
+      type: global
+      callback_id: po_status_summary
+      description: Post the PO status summary to the configured channel
+  slash_commands:
+    - command: /po-summary
+      description: Post the PO status summary to the configured channel
+      should_escape: false
+      url: https://po-notifications.mnguron19.workers.dev/slack/events
+
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+      - commands
+      - app_mentions:read
+
+settings:
+  event_subscriptions:
+    request_url: https://po-notifications.mnguron19.workers.dev/slack/events
+    bot_events:
+      - app_mention
+  interactivity:
+    is_enabled: true
+    request_url: https://po-notifications.mnguron19.workers.dev/slack/events
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
