@@ -113,8 +113,6 @@ npx nx sync:check
 ## Feature Roadmap
 * Create an app to produce quick order CSVs for digikey, mouser, WCP, Andymark, etc
 * Run the summary on a daily/weekly basis, send personalized notifs to certain categories of approvers?
-* Make a sheets plugin to make a custom Amazon link with all ASINs and quantities of approved but un-purchased items
-* Make a good amazon link cleaner
 * Convert the current PO addition workflow to only use the multi-upload
 * Create PO training
 * Migrate to Terrorbytes org
