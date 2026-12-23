@@ -28,8 +28,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run all project tests on main pushes
+        if: github.event_name == 'push'
+        run: npx nx run-many -t test
+
       - name: Determine affected base and head
         uses: nrwl/nx-set-shas@v4
+        if: github.event_name == 'pull_request'
 
-      - name: Run affected project tests
+      - name: Run affected project tests on pull requests
+        if: github.event_name == 'pull_request'
         run: npx nx affected -t test --base=$NX_BASE --head=$NX_HEAD
