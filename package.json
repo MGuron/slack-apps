@@ -15,7 +15,8 @@
   "workspaces": [
     "packages/po-multi-import",
     "packages/po-notifications",
-    "packages/po-csv-import"
+      "packages/po-csv-import",
+      "packages/po-quick-order"
   ],
   "packageManager": "npm@11.4.0"
 }

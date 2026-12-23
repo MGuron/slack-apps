@@ -13,6 +13,9 @@ This NX & NPM Workspaces repo houses all of the custom Slack apps used in the Te
 ### [PO-CSV Import](packages/po-csv-import/README.md)
 * Import CSVs from FRCBom, matches SKUs to shopify links, adds items to the PO sheet
 
+### [PO Quick Order](packages/po-quick-order/README.md)
+* Export approved, unordered PO rows as quick-order CSVs for DigiKey, Mouser, WestCoastProducts, and AndyMark
+
 
 ## Running Commands
 
@@ -111,9 +114,9 @@ npx nx sync:check
 ```
 
 ## Feature Roadmap
-* Create an app to produce quick order CSVs for digikey, mouser, WCP, Andymark, etc
 * Run the summary on a daily/weekly basis, send personalized notifs to certain categories of approvers?
 * Convert the current PO addition workflow to only use the multi-upload
+* Add the stock-status webhook
 * Create PO training
 * Migrate to Terrorbytes org
 * Move more code to the shared-cloudflare-config and other libraries

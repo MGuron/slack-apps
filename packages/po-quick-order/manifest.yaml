@@ -1,0 +1,41 @@
+_metadata:
+  major_version: 1
+  minor_version: 1
+
+display_information:
+  name: PO Quick Order
+  description: Export approved, unordered purchase requests as vendor CSVs
+  background_color: "#132be8"
+
+features:
+  bot_user:
+    display_name: PO Quick Order
+    always_online: false
+  shortcuts:
+    - name: Create Quick Order CSV
+      type: global
+      callback_id: po_quick_order
+      description: Create a vendor CSV for approved items that have not been ordered
+  slash_commands:
+    - command: /po-quick-order
+      description: Create a vendor CSV for approved items that have not been ordered
+      should_escape: false
+      url: https://po-quick-order.mnguron19.workers.dev/slack/events
+
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+      - commands
+      - channels:read
+      - groups:read
+      - files:write
+      - im:write
+
+settings:
+  interactivity:
+    is_enabled: true
+    request_url: https://po-quick-order.mnguron19.workers.dev/slack/events
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
