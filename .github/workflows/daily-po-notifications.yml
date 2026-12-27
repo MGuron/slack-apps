@@ -1,8 +1,8 @@
 name: Daily PO Notifications
 
 on:
-  schedule:
-    - cron: "0 00 * * *"
+  #schedule:
+   # - cron: "0 00 * * *"
   workflow_dispatch:
 
 permissions:
