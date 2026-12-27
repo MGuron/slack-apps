@@ -2,7 +2,8 @@ name: Daily PO Notifications
 
 on:
   #schedule:
-   # - cron: "0 00 * * *"
+  #  - cron: "02 19 * * *"
+  #    timezone: "America/New_York"
   workflow_dispatch:
 
 permissions:

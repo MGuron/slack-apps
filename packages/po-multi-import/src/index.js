@@ -1,4 +1,4 @@
-import { GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, PO_SHEET_HEADERS } from "../../shared-cloudflare-config.js";
+import { createGoogleAccessToken, GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, jsonResponse, PO_SHEET_HEADERS, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
 
 const MAX_ITEMS = 99;
 const MAX_PAGE_ITEMS = 9;
@@ -21,86 +21,6 @@ const ITEM_FIELD_DEFINITIONS = [
   { key: "notes", label: "Notes? (optional)", type: "text", required: false, multiline: true },
   { key: "in_person", label: "Should this be bought in-person? (optional)", type: "select", required: false },
 ];
-
-function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
-  });
-}
-
-function textResponse(text, status = 200) {
-  return new Response(text, {
-    status,
-    headers: { "content-type": "text/plain; charset=utf-8" },
-  });
-}
-
-function constantTimeEqual(left, right) {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
-  }
-  return difference === 0;
-}
-
-function base64UrlEncode(value) {
-  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-}
-
-function pemToArrayBuffer(pem) {
-  const encoded = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
-  const binary = atob(encoded);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return bytes.buffer;
-}
-
-async function createGoogleAccessToken(credentials) {
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64UrlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const claims = base64UrlEncode(JSON.stringify({
-    iss: credentials.client_email,
-    scope: "https://www.googleapis.com/auth/spreadsheets",
-    aud: credentials.token_uri || "https://oauth2.googleapis.com/token",
-    iat: now,
-    exp: now + 3600,
-  }));
-  const unsignedToken = `${header}.${claims}`;
-  const key = await crypto.subtle.importKey(
-    "pkcs8",
-    pemToArrayBuffer(credentials.private_key),
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign(
-    "RSASSA-PKCS1-v1_5",
-    key,
-    new TextEncoder().encode(unsignedToken),
-  );
-  const assertion = `${unsignedToken}.${base64UrlEncode(new Uint8Array(signature))}`;
-  const tokenUrl = credentials.token_uri || "https://oauth2.googleapis.com/token";
-  const response = await fetch(tokenUrl, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion,
-    }),
-  });
-  const result = await response.json();
-  if (!response.ok || !result.access_token) {
-    throw new Error(`Google token request failed: ${result.error_description || result.error || response.status}`);
-  }
-  return result.access_token;
-}
 
 function sheetRange(env, suffix) {
   const worksheet = GOOGLE_WORKSHEET_NAME;
@@ -736,26 +656,6 @@ export async function resolveSlackDisplayName(env, user) {
     });
     return fallback;
   }
-}
-
-async function verifySlackRequest(request, rawBody, secret) {
-  const timestamp = request.headers.get("x-slack-request-timestamp") || "";
-  const signature = request.headers.get("x-slack-signature") || "";
-  const seconds = Number(timestamp);
-  if (!secret || !Number.isInteger(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300) return false;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const digest = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(`v0:${timestamp}:${rawBody}`),
-  );
-  return constantTimeEqual(signature, `v0=${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`);
 }
 
 function scheduleSlackWork(context, work) {

@@ -114,7 +114,7 @@ npx nx sync:check
 ```
 
 ## Feature Roadmap
-* Run the summary on a daily/weekly basis, send personalized notifs to certain categories of approvers?
+* send personalized notifs to certain categories of approvers?
 * Convert the current PO addition workflow to only use the multi-upload
 * Add the stock-status webhook
 * Create PO training

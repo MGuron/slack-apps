@@ -1,4 +1,4 @@
-import { GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, PO_SHEET_HEADERS } from "../../shared-cloudflare-config.js";
+import { createGoogleAccessToken, GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, jsonResponse, PO_SHEET_HEADERS, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
 
 const VENDORS = {
   wcp: { url: "https://wcproducts.com" },
@@ -6,78 +6,6 @@ const VENDORS = {
   ctre: { url: "https://store.ctr-electronics.com" },
   ttb: { url: "https://www.thethriftybot.com" },
 };
-
-function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
-  });
-}
-
-function textResponse(text, status = 200) {
-  return new Response(text, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
-}
-
-function constantTimeEqual(left, right) {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
-  }
-  return difference === 0;
-}
-
-function base64UrlEncode(value) {
-  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\//g, "_").replace(/\+/g, "-");
-}
-
-function pemToArrayBuffer(pem) {
-  const encoded = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
-  const binary = atob(encoded);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return bytes.buffer;
-}
-
-async function googleAccessToken(credentials) {
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64UrlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const claims = base64UrlEncode(JSON.stringify({
-    iss: credentials.client_email,
-    scope: "https://www.googleapis.com/auth/spreadsheets",
-    aud: credentials.token_uri || "https://oauth2.googleapis.com/token",
-    iat: now,
-    exp: now + 3600,
-  }));
-  const unsigned = `${header}.${claims}`;
-  const key = await crypto.subtle.importKey(
-    "pkcs8", pemToArrayBuffer(credentials.private_key),
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"],
-  );
-  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
-  const response = await fetch(credentials.token_uri || "https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${base64UrlEncode(new Uint8Array(signature))}` }),
-  });
-  const result = await response.json();
-  if (!response.ok || !result.access_token) throw new Error(`Google authentication failed: ${result.error_description || result.error || response.status}`);
-  return result.access_token;
-}
-
-async function verifySlackRequest(request, rawBody, secret) {
-  const timestamp = request.headers.get("x-slack-request-timestamp") || "";
-  const signature = request.headers.get("x-slack-signature") || "";
-  const seconds = Number(timestamp);
-  if (!secret || !Number.isInteger(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300) return false;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`v0:${timestamp}:${rawBody}`));
-  const expected = `v0=${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-  return constantTimeEqual(signature, expected);
-}
 
 async function slackApi(env, method, params = {}) {
   if (!env.SLACK_BOT_TOKEN) throw new Error(`Slack ${method} failed: SLACK_BOT_TOKEN is not configured`);
@@ -250,7 +178,7 @@ async function appendProductsToSheet(env, results) {
   if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) throw new Error("Google Sheets credentials are not configured");
   const sheetId = GOOGLE_SHEET_ID;
   const credentials = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const token = await googleAccessToken(credentials);
+  const token = await createGoogleAccessToken(credentials);
   const worksheet = GOOGLE_WORKSHEET_NAME;
   const worksheetRange = `'${worksheet.replace(/'/g, "''")}'`;
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(worksheetRange)}`;
