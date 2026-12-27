@@ -1,0 +1,48 @@
+name: Daily PO Notifications
+
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Invoke PO notifications
+        env:
+          SLACK_SIGNING_SECRET: ${{ secrets.PO_NOTIFICATIONS_SIGNING_SECRET }}
+        run: |
+          node <<'NODE'
+          const { createHmac } = require("node:crypto");
+
+          const timestamp = Math.floor(Date.now() / 1000).toString();
+          const body = JSON.stringify({
+            type: "event_callback",
+            event: { type: "app_mention" },
+          });
+          const signature = `v0=${createHmac("sha256", process.env.SLACK_SIGNING_SECRET)
+            .update(`v0:${timestamp}:${body}`)
+            .digest("hex")}`;
+
+          fetch("https://po-notifications.mnguron19.workers.dev/slack/events", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-slack-request-timestamp": timestamp,
+              "x-slack-signature": signature,
+            },
+            body,
+          }).then(async (response) => {
+            const result = await response.text();
+            console.log(`Worker returned ${response.status}: ${result}`);
+            if (!response.ok) process.exitCode = 1;
+          }).catch((error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          NODE

@@ -3,7 +3,7 @@ _metadata:
   minor_version: 1
 
 display_information:
-  name: PO Multi Import
+  name: Request PO Items
   description: Submit one or more purchase requests in a single workflow
   background_color: "#132be8"
 
@@ -13,7 +13,7 @@ features:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: true
   bot_user:
-    display_name: PO Multi Import
+    display_name: PO Request App
     always_online: false
   shortcuts:
     - name: Submit Purchase Request
