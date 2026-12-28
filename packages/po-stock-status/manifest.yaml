@@ -1,0 +1,23 @@
+_metadata:
+  major_version: 1
+  minor_version: 1
+
+display_information:
+  name: PO Stock Status
+  description: Notify purchasers when purchase-order items go out of stock
+  background_color: "#132be8"
+
+features:
+  bot_user:
+    display_name: PO Stock Status
+    always_online: false
+
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

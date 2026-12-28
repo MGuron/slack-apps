@@ -7,6 +7,9 @@ This NX & NPM Workspaces repo houses all of the custom Slack apps used in the Te
 ### [PO-Notifications](packages/po-notifications/README.md)
 * Sends a message with a summary of all unordered, unnaproved, and uninventoried items from the PO sheet
 
+### [PO Stock Status](packages/po-stock-status/README.md)
+* Sends Slack notifications when VendorDiff events match approved or blank Status-column purchase order rows
+
 ### [PO-Multi Import](packages/po-multi-import/README.md)
 * Allows for adding multiple items to the PO sheet. Call it in slack with `/po-multi-import`
 
@@ -115,7 +118,6 @@ npx nx sync:check
 
 ## Feature Roadmap
 * send personalized notifs to certain categories of approvers?
-* Convert the current PO addition workflow to only use the multi-upload
 * Add the stock-status webhook
 * Create PO training
 * Migrate to Terrorbytes org
