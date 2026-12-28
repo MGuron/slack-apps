@@ -118,9 +118,7 @@ npx nx sync:check
 
 ## Feature Roadmap
 * send personalized notifs to certain categories of approvers?
-* Add the stock-status webhook
 * Create PO training
 * Migrate to Terrorbytes org
-* Move more code to the shared-cloudflare-config and other libraries
 
 Longer term
