@@ -101,6 +101,68 @@ export async function createGoogleAccessToken(credentials, scope = GOOGLE_SHEETS
   return result.access_token;
 }
 
+export async function readGoogleSheet(env) {
+  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) {
+    throw new Error("Google Sheets credentials are not configured");
+  }
+  const credentials = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const token = await createGoogleAccessToken(credentials, GOOGLE_SHEETS_READONLY_SCOPE);
+  const worksheet = GOOGLE_WORKSHEET_NAME;
+  const range = encodeURIComponent(`'${worksheet.replace(/'/g, "''")}'`);
+  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(GOOGLE_SHEET_ID)}/values/${range}`;
+  const response = await fetch(endpoint, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(`Google Sheets request failed: ${result.error?.message || response.status}`);
+  }
+  return result.values || [];
+}
+
+export async function batchUpdateGoogleSheet(env, data) {
+  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) {
+    throw new Error("Google Sheets credentials are not configured");
+  }
+  const credentials = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const token = await createGoogleAccessToken(credentials, GOOGLE_SHEETS_SCOPE);
+  const response = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(GOOGLE_SHEET_ID)}/values:batchUpdate`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ valueInputOption: "RAW", data }),
+    },
+  );
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(`Google Sheets update failed: ${result.error?.message || response.status}`);
+  }
+  return result;
+}
+
+export async function postSlackMessage(env, payload) {
+  if (!env.SLACK_BOT_TOKEN) {
+    throw new Error("SLACK_BOT_TOKEN is not configured");
+  }
+  const response = await fetch("https://slack.com/api/chat.postMessage", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${env.SLACK_BOT_TOKEN}`,
+      "content-type": "application/json; charset=utf-8",
+    },
+    body: JSON.stringify(payload),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) {
+    throw new Error(`Slack chat.postMessage failed: ${result.error || response.status}`);
+  }
+  return result;
+}
+
 export const PO_SHEET_HEADERS = [
   "Item",
   "Num",

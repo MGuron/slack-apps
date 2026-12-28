@@ -1,4 +1,4 @@
-import { createGoogleAccessToken, GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, jsonResponse, PO_SHEET_HEADERS, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
+import { createGoogleAccessToken, GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, jsonResponse, PO_SHEET_HEADERS, postSlackMessage, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
 
 const MAX_ITEMS = 99;
 const MAX_PAGE_ITEMS = 9;
@@ -501,10 +501,6 @@ async function updateModal(env, payload) {
     hash: payload.view?.hash,
     view: buildModalView(env, metadata, stateValues),
   });
-}
-
-async function postSlackMessage(env, payload) {
-  return slackApi(env, "chat.postMessage", payload);
 }
 
 export function buildPurchaseRequestNotification(env, requestedBy, rows) {

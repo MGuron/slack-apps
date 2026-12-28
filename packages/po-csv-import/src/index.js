@@ -1,4 +1,4 @@
-import { createGoogleAccessToken, GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, jsonResponse, PO_SHEET_HEADERS, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
+import { createGoogleAccessToken, GOOGLE_SHEET_ID, GOOGLE_WORKSHEET_NAME, jsonResponse, PO_SHEET_HEADERS, postSlackMessage, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
 
 const VENDORS = {
   wcp: { url: "https://wcproducts.com" },
@@ -236,7 +236,7 @@ async function appendProductsToSheet(env, results) {
 }
 
 async function slackPost(env, channel, text) {
-  await slackApi(env, "chat.postMessage", { channel, text, unfurl_links: false });
+  await postSlackMessage(env, { channel, text, unfurl_links: false });
 }
 
 function openUploadModal() {

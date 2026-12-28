@@ -7,7 +7,7 @@ This NX & NPM Workspaces repo houses all of the custom Slack apps used in the Te
 ### [PO-Notifications](packages/po-notifications/README.md)
 * Sends a message with a summary of all unordered, unnaproved, and uninventoried items from the PO sheet
 
-### [PO Stock Status](packages/po-stock-status/README.md)
+### [PO-Stock-Status](packages/po-stock-status/README.md)
 * Sends Slack notifications when VendorDiff events match approved or blank Status-column purchase order rows
 
 ### [PO-Multi Import](packages/po-multi-import/README.md)

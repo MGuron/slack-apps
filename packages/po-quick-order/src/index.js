@@ -1,4 +1,4 @@
-import { createGoogleAccessToken, GOOGLE_SHEET_ID, GOOGLE_SHEETS_READONLY_SCOPE, GOOGLE_WORKSHEET_NAME, jsonResponse, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
+import { jsonResponse, readGoogleSheet, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
 
 const VENDORS = {
   digikey: { label: "DigiKey" },
@@ -11,18 +11,6 @@ const VENDOR_OPTIONS = Object.entries(VENDORS).map(([value, vendor]) => ({
   text: { type: "plain_text", text: vendor.label },
   value,
 }));
-
-async function readSheet(env) {
-  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) throw new Error("Google Sheets credentials are not configured");
-  const credentials = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const token = await createGoogleAccessToken(credentials, GOOGLE_SHEETS_READONLY_SCOPE);
-  const range = encodeURIComponent(`'${GOOGLE_WORKSHEET_NAME.replace(/'/g, "''")}'`);
-  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(GOOGLE_SHEET_ID)}/values/${range}`;
-  const response = await fetch(endpoint, { headers: { authorization: `Bearer ${token}` } });
-  const result = await response.json();
-  if (!response.ok) throw new Error(`Google Sheets request failed: ${result.error?.message || response.status}`);
-  return result.values || [];
-}
 
 function headerIndex(headers, aliases) {
   const matches = [];
@@ -334,7 +322,7 @@ async function generateAndPost(env, target, vendor) {
       channelId = conversation.channel?.id || channelId;
     }
     if (!channelId) throw new Error("Could not resolve the destination Slack conversation.");
-    const rows = await readSheet(env);
+    const rows = await readGoogleSheet(env);
     const result = await buildVendorCsvWithLookups(rows, vendor);
     await uploadCsvToSlack(env, channelId, vendor, result.csv, result.count);
   } catch (error) {

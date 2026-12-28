@@ -1,29 +1,9 @@
-import { constantTimeEqual, createGoogleAccessToken, GOOGLE_SHEET_ID, GOOGLE_SHEETS_READONLY_SCOPE, GOOGLE_WORKSHEET_NAME, jsonResponse, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
+import { constantTimeEqual, jsonResponse, postSlackMessage, readGoogleSheet, textResponse, verifySlackRequest } from "../../shared-cloudflare-config.js";
 
 const PRODUCT_LINK_HEADERS = new Set(["link", "url", "product link", "product url"]);
 const WEBHOOK_STATUSES = new Set(["approved", "out of stock", "under review"]);
 const SUMMARY_STATUSES = ["Approved", "Ordered", "Out of Stock"];
 const SUMMARY_COLUMNS = ["Item", "Num", "Needed By", "Requested By", "Order Date", "Total"];
-
-async function readSheet(env) {
-  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) {
-    throw new Error("Google Sheets credentials are not configured");
-  }
-  const credentials = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const token = await createGoogleAccessToken(credentials, GOOGLE_SHEETS_READONLY_SCOPE);
-  const sheetId = GOOGLE_SHEET_ID;
-  const worksheet = GOOGLE_WORKSHEET_NAME;
-  const range = encodeURIComponent(`'${worksheet.replace(/'/g, "''")}'`);
-  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${range}`;
-  const response = await fetch(endpoint, {
-    headers: { authorization: `Bearer ${token}` },
-  });
-  const result = await response.json();
-  if (!response.ok) {
-    throw new Error(`Google Sheets request failed: ${result.error?.message || response.status}`);
-  }
-  return result.values || [];
-}
 
 function findHeaderIndex(headers, names) {
   const matches = [];
@@ -80,23 +60,6 @@ function webhookMessage(matches, env) {
     return `• ${link} — ${status}`;
   });
   return `PO status update${mention}\n${lines.join("\n")}`;
-}
-
-async function postSlackMessage(env, payload) {
-  if (!env.SLACK_BOT_TOKEN) throw new Error("SLACK_BOT_TOKEN is not configured");
-  const response = await fetch("https://slack.com/api/chat.postMessage", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${env.SLACK_BOT_TOKEN}`,
-      "content-type": "application/json; charset=utf-8",
-    },
-    body: JSON.stringify(payload),
-  });
-  const result = await response.json();
-  if (!response.ok || !result.ok) {
-    throw new Error(`Slack chat.postMessage failed: ${result.error || response.status}`);
-  }
-  return result;
 }
 
 function columnIndex(headers, name) {
@@ -189,7 +152,7 @@ function buildSummaryBlocks(sheetValues, groupId) {
 }
 
 async function buildSummaryForEnv(env, groupId = env.SLACK_USERGROUP_ID?.trim()) {
-  const values = await readSheet(env);
+  const values = await readGoogleSheet(env);
   return buildSummaryBlocks(values, groupId);
 }
 
@@ -323,7 +286,7 @@ async function handleWebhook(request, env) {
   }
 
   try {
-    const sheetValues = await readSheet(env);
+    const sheetValues = await readGoogleSheet(env);
     const matches = matchingEvents(payload, sheetValues);
     if (matches.length) {
       await postSlackMessage(env, {

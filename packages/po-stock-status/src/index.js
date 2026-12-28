@@ -1,10 +1,9 @@
 import {
-  createGoogleAccessToken,
-  GOOGLE_SHEET_ID,
-  GOOGLE_SHEETS_SCOPE,
-  GOOGLE_SHEETS_READONLY_SCOPE,
+  batchUpdateGoogleSheet,
   GOOGLE_WORKSHEET_NAME,
   jsonResponse,
+  postSlackMessage,
+  readGoogleSheet,
   textResponse,
 } from "../../shared-cloudflare-config.js";
 
@@ -30,25 +29,6 @@ function variantIdFromUrl(value) {
   } catch {
     return String(value || "").trim();
   }
-}
-
-async function readSheet(env) {
-  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) {
-    throw new Error("Google Sheets credentials are not configured");
-  }
-  const credentials = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const token = await createGoogleAccessToken(credentials, GOOGLE_SHEETS_READONLY_SCOPE);
-  const worksheet = GOOGLE_WORKSHEET_NAME;
-  const range = encodeURIComponent(`'${worksheet.replace(/'/g, "''")}'`);
-  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(GOOGLE_SHEET_ID)}/values/${range}`;
-  const response = await fetch(endpoint, {
-    headers: { authorization: `Bearer ${token}` },
-  });
-  const result = await response.json();
-  if (!response.ok) {
-    throw new Error(`Google Sheets request failed: ${result.error?.message || response.status}`);
-  }
-  return result.values || [];
 }
 
 function sheetContext(payload, sheetValues) {
@@ -158,61 +138,25 @@ export function webhookMessage(matches, env) {
   return `PO stock status update${mention}\n${lines.join("\n")}`;
 }
 
-async function postSlackMessage(env, text) {
-  if (!env.SLACK_BOT_TOKEN) {
-    throw new Error("SLACK_BOT_TOKEN is not configured");
-  }
+async function sendSlackMessage(env, text) {
   const channel = env.SLACK_NOTIFICATION_CHANNEL_ID?.trim();
   if (!channel) {
     throw new Error("SLACK_NOTIFICATION_CHANNEL_ID is not configured");
   }
-  const response = await fetch("https://slack.com/api/chat.postMessage", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${env.SLACK_BOT_TOKEN}`,
-      "content-type": "application/json; charset=utf-8",
-    },
-    body: JSON.stringify({
-      channel,
-      text,
-      unfurl_links: false,
-    }),
+  await postSlackMessage(env, {
+    channel,
+    text,
+    unfurl_links: false,
   });
-  const result = await response.json();
-  if (!response.ok || !result.ok) {
-    throw new Error(`Slack chat.postMessage failed: ${result.error || response.status}`);
-  }
 }
 
 async function markOutOfStock(env, rowNumbers) {
   if (!rowNumbers.length) return;
-  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) {
-    throw new Error("Google Sheets credentials are not configured");
-  }
-  const credentials = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const token = await createGoogleAccessToken(credentials, GOOGLE_SHEETS_SCOPE);
   const worksheet = GOOGLE_WORKSHEET_NAME.replace(/'/g, "''");
-  const response = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(GOOGLE_SHEET_ID)}/values:batchUpdate`,
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        valueInputOption: "RAW",
-        data: rowNumbers.map((rowNumber) => ({
-          range: `'${worksheet}'!${STATUS_COLUMN_NAME}${rowNumber}`,
-          values: [["Out of Stock"]],
-        })),
-      }),
-    },
-  );
-  const result = await response.json();
-  if (!response.ok) {
-    throw new Error(`Google Sheets update failed: ${result.error?.message || response.status}`);
-  }
+  await batchUpdateGoogleSheet(env, rowNumbers.map((rowNumber) => ({
+    range: `'${worksheet}'!${STATUS_COLUMN_NAME}${rowNumber}`,
+    values: [["Out of Stock"]],
+  })));
 }
 
 async function handleWebhook(request, env) {
@@ -233,11 +177,11 @@ async function handleWebhook(request, env) {
   }
 
   try {
-    const sheetValues = await readSheet(env);
+    const sheetValues = await readGoogleSheet(env);
     const matches = matchingEvents(payload, sheetValues);
     await markOutOfStock(env, outOfStockRows(payload, sheetValues));
     if (matches.length) {
-      await postSlackMessage(env, webhookMessage(matches, env));
+      await sendSlackMessage(env, webhookMessage(matches, env));
     }
     return jsonResponse({ status: "ok", matched_events: matches.length });
   } catch (error) {
